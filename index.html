@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Giveaway goguis_03 🎁</title>
+  <script src="https://unpkg.com/tmi.js@1.8.5/dist/tmi.min.js"></script>
+  <style>
+    body {
+      background: #0e0e10;
+      color: white;
+      font-family: 'Poppins', sans-serif;
+      text-align: center;
+      padding: 40px;
+    }
+    h1 { color: #9146FF; font-size: 2.5em; }
+    #participants {
+      margin: 20px auto;
+      background: rgba(255,255,255,0.08);
+      padding: 15px;
+      border-radius: 10px;
+      width: 400px;
+      max-height: 250px;
+      overflow-y: auto;
+      text-align: left;
+    }
+    button {
+      background: #9146FF;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      padding: 10px 15px;
+      font-size: 1.1em;
+      cursor: pointer;
+      margin: 10px;
+      transition: 0.3s;
+    }
+    button:hover { background: #772ce8; }
+    #winner { font-size: 1.5em; margin-top: 25px; }
+  </style>
+</head>
+<body>
+
+  <h1>🎉 Giveaway goguis_03</h1>
+  <div id="auth">
+    <p><button id="login">🔑 Se connecter avec Twitch</button></p>
+  </div>
+
+  <div id="main" style="display:none;">
+    <p>Les viewers peuvent participer en tapant <strong>!give</strong> dans le chat Twitch.</p>
+    <div id="participants">
+      <h3>Participants (<span id="count">0</span>) :</h3>
+      <ul id="list"></ul>
+    </div>
+    <button onclick="tirage()">🎲 Tirer un gagnant</button>
+    <h2 id="winner"></h2>
+  </div>
+
+  <script>
+    const CLIENT_ID = "flr0azwg2e82sdzarsi6pga2auylh4"; // client public "démo"
+    const REDIRECT_URI = "https://goguis03.github.io";
+    const CHANNEL = "goguis_03";
+    const GIVE_COMMAND = "!give";
+    let participants = [];
+    let accessToken = null;
+
+    // === OAUTH FLOW ===
+    document.getElementById("login").onclick = () => {
+      const url = new URL("https://id.twitch.tv/oauth2/authorize");
+      url.searchParams.set("client_id", CLIENT_ID);
+      url.searchParams.set("redirect_uri", REDIRECT_URI);
+      url.searchParams.set("response_type", "token");
+      url.searchParams.set("scope", "chat:read");
+      url.searchParams.set("state", "giveaway");
+      window.location = url;
+    };
+
+    // Si redirigé depuis Twitch avec token
+    if (window.location.hash.includes("access_token")) {
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      accessToken = params.get("access_token");
+      window.history.replaceState({}, document.title, REDIRECT_URI);
+      startBot();
+    }
+
+    // === Fonction principale ===
+    function startBot() {
+      document.getElementById("auth").style.display = "none";
+      document.getElementById("main").style.display = "block";
+
+      const client = new tmi.Client({
+        options: { debug: true },
+        identity: { username: CHANNEL, password: `oauth:${accessToken}` },
+        channels: [ CHANNEL ]
+      });
+
+      client.connect();
+
+      client.on("connected", () => {
+        console.log(`✅ Connecté au chat Twitch #${CHANNEL}`);
+      });
+
+      client.on("message", (channel, tags, message, self) => {
+        if (self) return;
+        const user = tags["display-name"] || tags.username;
+        const msg = message.trim().toLowerCase();
+
+        if (msg === GIVE_COMMAND) {
+          if (participants.includes(user)) return;
+          participants.push(user);
+          updateList();
+          console.log(`+ ${user} participe !`);
+        }
+      });
+    }
+
+    function updateList() {
+      document.getElementById("list").innerHTML = participants.map(p => `<li>${p}</li>`).give("");
+      document.getElementById("count").textContent = participants.length;
+    }
+
+    function tirage() {
+      if (participants.length === 0) return alert("Aucun participant !");
+      const seed = prompt("Seed publique (ex: goguis_03-live)");
+      if (!seed) return;
+      const rng = seededRandom(seed);
+      const gagnant = participants[Math.floor(rng() * participants.length)];
+      document.getElementById("winner").innerHTML = `🏆 Gagnant : <strong>${gagnant}</strong> 🎉`;
+    }
+
+    function seededRandom(seed) {
+      let h = 0;
+      for (let i = 0; i < seed.length; i++) h = Math.imul(31, h) + seed.charCodeAt(i) | 0;
+      return function() {
+        h = Math.imul(48271, h) % 0x7fffffff;
+        return (h & 0xfffffff) / 0x10000000;
+      };
+    }
+  </script>
+
+</body>
+</html>
